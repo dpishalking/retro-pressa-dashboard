@@ -37,8 +37,9 @@ export function canAccessRoute(accessLevel: AccessLevel, pathname: string): bool
     return accessLevel === "admin" || accessLevel === "rop";
   }
 
+  // Digital twin (P&L and scenarios, linked as "P&L" from the analytics sidebar): admin and ROP.
   if (normalized.startsWith("/digital-twin")) {
-    return accessLevel === "admin";
+    return accessLevel === "admin" || accessLevel === "rop";
   }
 
   // Motivation board is for the whole sales team, including managers (mop).
@@ -128,7 +129,7 @@ export function accessLevelScope(level: AccessLevel): string {
     case "admin":
       return "все разделы кабинета, включая цифровой двойник";
     case "rop":
-      return "аналитика, маркетинг и трафик, предиктивные модели, инструменты РОП, обучение менеджеров, продукты, мотивация";
+      return "все разделы рабочего кабинета, как у администратора (кроме управления партнёрами и админ-панели обучения); квиз-онбординг не нужен";
     case "mop":
       return "база знаний, обучение и мотивация";
     case "partner":

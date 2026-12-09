@@ -217,7 +217,8 @@ function describeAttempt(path: OnbPath, state: OnboardingState, attemptId?: stri
 /** ROP/admin: everyone in the quiz, pending reviews first. */
 export async function listForReview() {
   const [path, states, users] = await Promise.all([loadOnboardingPath(), listOnboardingStates(), listPublicUsers()]);
-  const gated = users.filter((user) => user.onboardingRequired);
+  // Only managers go through the quiz; a user promoted to ROP/admin is not listed for review.
+  const gated = users.filter((user) => user.onboardingRequired && user.accessLevel === "mop");
   const byUser = new Map(states.map((state) => [state.userId, state]));
   const rows = gated.map((user) => {
     const state = byUser.get(user.id);

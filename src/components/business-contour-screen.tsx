@@ -506,10 +506,10 @@ export function BusinessContourScreen({ contourId }: { contourId: ContourId }) {
   const contour = CONTOURS[contourId];
   const Icon = contour.icon;
   const detailLinks = contour.detailLinks.filter(
-    (link) => !link.adminOnly || user?.accessLevel === "admin"
+    (link) => !link.adminOnly || user?.accessLevel === "admin" || user?.accessLevel === "rop"
   );
   const actionLinks = contour.actionLinks.filter(
-    (link) => !link.adminOnly || user?.accessLevel === "admin"
+    (link) => !link.adminOnly || user?.accessLevel === "admin" || user?.accessLevel === "rop"
   );
 
   return (

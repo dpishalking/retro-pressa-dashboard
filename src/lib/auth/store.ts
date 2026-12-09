@@ -5,6 +5,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { rigaDateIso } from "@/lib/manager-cabinet/dates";
 import { generateId } from "@/lib/training/id";
 import { registerTrainerManager } from "@/lib/training/trainer-api";
+import { roleCanBeGated } from "@/lib/auth/onboarding-gate";
 
 function resolveUsersPath(): string {
   const configured = process.env.AUTH_USERS_FILE?.trim();
@@ -305,7 +306,7 @@ export async function createUser(input: CreateUserInput): Promise<AppUserPublic>
         existing.registrationPending = pending;
         existing.registrationRejected = false;
         existing.active = !pending;
-        if (input.onboardingRequired) {
+        if (input.onboardingRequired && roleCanBeGated(existing.accessLevel)) {
           existing.onboardingRequired = true;
           existing.onboardingPassedAt = null;
         }
@@ -339,7 +340,9 @@ export async function createUser(input: CreateUserInput): Promise<AppUserPublic>
       registrationPending: pending,
       registrationRejected: false,
       active: pending ? false : (input.active ?? true),
-      ...(input.onboardingRequired ? { onboardingRequired: true, onboardingPassedAt: null } : {}),
+      ...(input.onboardingRequired && roleCanBeGated(input.accessLevel)
+        ? { onboardingRequired: true, onboardingPassedAt: null }
+        : {}),
       createdAt: now,
       updatedAt: now
     };
@@ -386,6 +389,10 @@ export async function updateUser(input: UpdateUserInput): Promise<AppUserPublic>
     }
     if (input.name !== undefined) current.name = input.name.trim() || current.login;
     if (input.accessLevel !== undefined) current.accessLevel = input.accessLevel;
+    // Quiz onboarding is only for managers: promoting to ROP/admin (or partner) clears the requirement.
+    if (!roleCanBeGated(current.accessLevel) && current.onboardingRequired) {
+      current.onboardingRequired = false;
+    }
     if (input.active !== undefined) current.active = input.active;
     if (input.active === true && current.registrationPending) {
       current.registrationPending = false;

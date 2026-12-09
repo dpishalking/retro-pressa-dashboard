@@ -268,7 +268,7 @@ async function main() {
   for (const api of ["/api/analytics/ask", "/api/company-snapshot", "/api/financial-report", "/api/conversations/history", "/api/products", "/api/payroll/managers"]) {
     assert.equal(access.canAccessApi("rop", api), true, `rop allowed ${api}`);
   }
-  assert.equal(access.canAccessApi("rop", "/api/planning/plan"), false, "planning follows admin-only digital twin");
+  assert.equal(access.canAccessApi("rop", "/api/planning/plan"), true, "planning (digital twin) is open to ROP");
   for (const api of ["/api/training/products", "/api/training/progress", "/api/training/quiz", "/api/me/cabinet", "/api/motivation", "/api/onboarding/state", "/api/products/public/abc", "/api/auth/me"]) {
     assert.equal(access.canAccessApi("mop", api), true, `mop still allowed ${api}`);
   }
@@ -445,6 +445,75 @@ async function main() {
   const adminReview = await import("@/app/api/onboarding/review/route");
   const adminReviewRes = await adminReview.GET(new Request("http://localhost/api/onboarding/review", { headers: { cookie: adminCookie } }));
   assert.equal(adminReviewRes.status, 200, "admin can list finals for review");
+
+
+  // ——— ROP never goes through the quiz; ROP sees everything admin sees except admin-only config ———
+  for (const level of ["rop", "admin"] as const) {
+    assert.equal(gate.userNeedsOnboarding({ accessLevel: level, onboardingRequired: true, onboardingPassedAt: null }), false, `${level} user is never gated`);
+    assert.equal(gate.sessionNeedsOnboarding({ accessLevel: level, ob: 1 }), false, `${level} cookie with leftover ob flag is not gated`);
+    assert.equal(gate.toSessionUserWithGate({ id: "x", login: "x", name: "x", accessLevel: level, onboardingRequired: true }).ob, undefined, `${level} login never gets the gate flag`);
+    assert.equal(access.homePathForSession({ accessLevel: level, ob: 1 }), "/hub", `${level} lands in the cabinet`);
+  }
+  assert.equal(gate.sessionNeedsOnboarding({ accessLevel: "mop", ob: 1 }), true, "gated manager is still gated");
+
+  const allPages = ["/hub", "/os", "/analytics", "/ad-analytics", "/predictive", "/rop", "/rop/conversations", "/training", "/training/supervisors", "/products", "/product", "/motivation", "/utm", "/sales", "/sales/payroll", "/marketing", "/finance", "/me", "/digital-twin", "/start", "/start/review", "/admin/users"];
+  for (const page of allPages) {
+    assert.equal(access.canAccessRoute("rop", page), true, `rop can open ${page}`);
+  }
+  // Judgment calls kept admin-only: partner-program admin, training content editor, partner cabinet.
+  for (const page of ["/admin/partners", "/training/admin", "/partners"]) {
+    assert.equal(access.canAccessRoute("rop", page), false, `rop has no access to ${page} (admin-only by decision)`);
+    assert.equal(access.canAccessRoute("admin", page), true);
+  }
+
+  // Promoting a gated manager to ROP clears the stored requirement.
+  const promote = await adminUsersRoute.PUT(
+    new Request("http://localhost/api/admin/users", {
+      method: "PUT",
+      headers: { "content-type": "application/json", cookie: adminCookie },
+      body: JSON.stringify({ id: createdMopUser.id, accessLevel: "rop" })
+    })
+  );
+  assert.equal(promote.status, 200, "admin promotes a manager to ROP");
+  const promoted = await authStore.findUserById(createdMopUser.id);
+  assert.equal(promoted?.accessLevel, "rop");
+  assert.equal(promoted?.onboardingRequired ?? false, false, "promotion to ROP clears onboardingRequired");
+  assert.equal(gate.userNeedsOnboarding(promoted), false);
+
+  // Direct store call: creating a ROP with onboardingRequired=true does not store the flag.
+  const directRop = await authStore.createUser({ login: "direct-rop", password: "password123", name: "РОП", accessLevel: "rop", onboardingRequired: true });
+  assert.equal((await authStore.findUserById(directRop.id))?.onboardingRequired ?? false, false, "ROP created with the flag is not gated");
+
+  // Stale cookie: manager logged in while gated (cookie mop + ob=1), then promoted to ROP.
+  const refresh = await import("@/lib/auth/session-refresh");
+  const meRoute = await import("@/app/api/auth/me/route");
+  const byRopUser = await authStore.findUserById(createdByRopUser.id);
+  assert.equal(byRopUser?.onboardingRequired, true);
+  const staleCookie = `${session.getSessionCookieName()}=${session.createSessionToken({ id: createdByRopUser.id, login: "rop-made-mop", name: "Создан РОПом", accessLevel: "mop", ob: 1 })}`;
+  assert.equal(gate.sessionNeedsOnboarding(session.readSessionCookie(staleCookie)), true, "before promotion the cookie is gated");
+  await authStore.updateUser({ id: createdByRopUser.id, accessLevel: "rop" });
+  const meRes = await meRoute.GET(new Request("http://localhost/api/auth/me", { headers: { cookie: staleCookie } }));
+  assert.equal(meRes.status, 200);
+  const meBody = (await meRes.json()) as { user: { accessLevel: string; ob?: 1 } };
+  assert.equal(meBody.user.accessLevel, "rop", "/api/auth/me returns the stored role");
+  assert.equal(meBody.user.ob, undefined);
+  const setCookie = meRes.headers.get("set-cookie") ?? "";
+  assert.ok(setCookie.startsWith(`${session.getSessionCookieName()}=`), "/api/auth/me re-issues a stale cookie");
+  const reissued = session.readSessionCookie(setCookie.split(";")[0]);
+  assert.equal(reissued?.accessLevel, "rop", "re-issued cookie has role ROP");
+  assert.equal(reissued?.ob, undefined, "re-issued cookie has no gate");
+  assert.equal(gate.sessionNeedsOnboarding(reissued), false);
+  const freshAgain = await refresh.refreshSessionFromStore(reissued!);
+  assert.equal(freshAgain.setCookie, null, "fresh cookie is not re-issued again");
+
+  // Stale cookie the other way: approved manager whose cookie still has ob=1.
+  const approvedStale = await refresh.refreshSessionFromStore({ id: "user-new", login: "new", name: "N", accessLevel: "mop", ob: 1 });
+  assert.ok(approvedStale.setCookie, "approved manager's gated cookie is refreshed");
+  assert.equal(approvedStale.session.ob, undefined);
+
+  // Review list does not show users promoted to ROP.
+  const promotedReviewRows = await service.listForReview();
+  assert.ok(!promotedReviewRows.some((row) => row.userId === createdByRopUser.id || row.userId === createdMopUser.id), "promoted ROPs are not in the review list");
 
   console.log("onboarding-quiz tests passed");
 }

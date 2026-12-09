@@ -11,13 +11,41 @@ export const ONBOARDING_REVIEW_API_PREFIX = "/api/onboarding/review";
 
 type GateUser = Pick<AppUser, "accessLevel"> & Partial<Pick<AppUser, "onboardingRequired" | "onboardingPassedAt">>;
 
+/**
+ * ROP and admin never go through the quiz onboarding: they see the whole cabinet.
+ * Only managers (mop) can be gated. Partner is a separate cabinet.
+ */
+export function isOnboardingExemptRole(accessLevel: AppUser["accessLevel"] | null | undefined): boolean {
+  return accessLevel === "rop" || accessLevel === "admin";
+}
+
+/** Roles that may carry the onboarding flag at all. Promoting a user to any other role clears it. */
+export function roleCanBeGated(accessLevel: AppUser["accessLevel"] | null | undefined): boolean {
+  return accessLevel === "mop";
+}
+
 export function userNeedsOnboarding(user: GateUser | null | undefined): boolean {
   if (!user) return false;
-  return user.accessLevel === "mop" && user.onboardingRequired === true && !user.onboardingPassedAt;
+  if (isOnboardingExemptRole(user.accessLevel)) return false;
+  return roleCanBeGated(user.accessLevel) && user.onboardingRequired === true && !user.onboardingPassedAt;
 }
 
 export function sessionNeedsOnboarding(session: Pick<SessionUser, "accessLevel" | "ob"> | null | undefined): boolean {
-  return Boolean(session && session.accessLevel === "mop" && session.ob === 1);
+  if (!session || isOnboardingExemptRole(session.accessLevel)) return false;
+  return session.accessLevel === "mop" && session.ob === 1;
+}
+
+/**
+ * The signed cookie is a snapshot from login. If an admin changed the role or the quiz flag since then,
+ * the cookie is stale: compare it with the stored user and re-issue it when they differ.
+ */
+export function sessionIsStale(
+  session: Pick<SessionUser, "accessLevel" | "ob">,
+  user: GateUser
+): boolean {
+  if (session.accessLevel !== user.accessLevel) return true;
+  const sessionGated = session.ob === 1;
+  return sessionGated !== userNeedsOnboarding(user);
 }
 
 export function toSessionUserWithGate(

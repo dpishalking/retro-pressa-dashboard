@@ -187,6 +187,9 @@ export function QuizMapScreen() {
             <Link href="/start/review" className="inline-flex items-center gap-1 font-bold underline">
               <ClipboardCheck size={15} /> Проверка финальных тестов
             </Link>
+            <Link href="/hub" className="inline-flex items-center gap-1 font-bold underline">
+              В кабинет →
+            </Link>
           </div>
         ) : null}
       </header>

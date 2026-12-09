@@ -576,7 +576,7 @@ export function AdminUsersPanel() {
                   onChange={(event) => setForm((prev) => ({ ...prev, accessLevel: event.target.value as AccessLevel }))}
                 >
                   <option value="admin">Администратор — все разделы</option>
-                  <option value="rop">РОП — аналитика, инструменты РОП, обучение</option>
+                  <option value="rop">РОП — всё как у администратора, без квиз-онбординга</option>
                   <option value="mop">Менеджер — обучение, мотивация, база знаний</option>
                 </select>
               </label>
