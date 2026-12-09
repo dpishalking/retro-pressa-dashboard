@@ -19,6 +19,13 @@ export type AppUser = {
   /** Self-registration declined; login is blocked until they register again or ROP deletes the row. */
   registrationRejected: boolean;
   active: boolean;
+  /**
+   * Quiz onboarding gate. Only self-registered managers created after the quiz launch get `true`;
+   * missing/false = old user, never gated.
+   */
+  onboardingRequired?: boolean;
+  /** Set when a ROP/admin approves the final test. Unlocks the rest of the cabinet. */
+  onboardingPassedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -30,6 +37,8 @@ export type SessionUser = {
   login: string;
   name: string;
   accessLevel: AccessLevel;
+  /** 1 = must finish the quiz onboarding first (signed into the session cookie). */
+  ob?: 1;
 };
 
 export type UsersCatalog = {

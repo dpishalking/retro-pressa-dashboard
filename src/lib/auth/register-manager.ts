@@ -39,6 +39,7 @@ export async function registerManager(body: ManagerRegisterBody): Promise<AppUse
     name,
     accessLevel: "mop",
     mopPayTrack: "auto",
-    admitRejected: true
+    admitRejected: true,
+    onboardingRequired: true
   });
 }

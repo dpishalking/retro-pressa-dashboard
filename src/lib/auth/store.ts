@@ -47,7 +47,9 @@ function toPublicUser(user: AppUser): AppUserPublic {
     internshipStartedOn: user.internshipStartedOn ?? null,
     approvedAt: user.approvedAt ?? null,
     registrationPending: user.registrationPending ?? false,
-    registrationRejected: user.registrationRejected ?? false
+    registrationRejected: user.registrationRejected ?? false,
+    onboardingRequired: user.onboardingRequired ?? false,
+    onboardingPassedAt: user.onboardingPassedAt ?? null
   };
 }
 
@@ -274,6 +276,8 @@ type CreateUserInput = {
   registrationPending?: boolean;
   /** Self-registration may reuse a rejected manager login and open it immediately. */
   admitRejected?: boolean;
+  /** New self-registered managers must pass the quiz onboarding before the rest of the cabinet opens. */
+  onboardingRequired?: boolean;
 };
 
 export async function createUser(input: CreateUserInput): Promise<AppUserPublic> {
@@ -301,6 +305,10 @@ export async function createUser(input: CreateUserInput): Promise<AppUserPublic>
         existing.registrationPending = pending;
         existing.registrationRejected = false;
         existing.active = !pending;
+        if (input.onboardingRequired) {
+          existing.onboardingRequired = true;
+          existing.onboardingPassedAt = null;
+        }
         existing.updatedAt = now;
         catalog.users[index] = existing;
         await writeUsersCatalogAtomic(catalog);
@@ -331,6 +339,7 @@ export async function createUser(input: CreateUserInput): Promise<AppUserPublic>
       registrationPending: pending,
       registrationRejected: false,
       active: pending ? false : (input.active ?? true),
+      ...(input.onboardingRequired ? { onboardingRequired: true, onboardingPassedAt: null } : {}),
       createdAt: now,
       updatedAt: now
     };
@@ -460,5 +469,18 @@ export async function deleteUser(id: string): Promise<void> {
 
     catalog.users = catalog.users.filter((user) => user.id !== id);
     await writeUsersCatalogAtomic(catalog);
+  });
+}
+
+/** ROP/admin approved the quiz onboarding: unlock the rest of the cabinet for this user. */
+export async function markOnboardingPassed(id: string, passedAt = new Date().toISOString()): Promise<AppUserPublic> {
+  return withCatalogLock(async () => {
+    const catalog = await readUsersCatalogUnsafe();
+    const user = catalog.users.find((item) => item.id === id);
+    if (!user) throw new Error("Пользователь не найден");
+    user.onboardingPassedAt = user.onboardingPassedAt || passedAt;
+    user.updatedAt = new Date().toISOString();
+    await writeUsersCatalogAtomic(catalog);
+    return toPublicUser(user);
   });
 }

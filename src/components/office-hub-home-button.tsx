@@ -14,6 +14,8 @@ export function OfficeHubHomeButton() {
 
   if (loading || !user) return null;
   if (!canAccessRoute(user.accessLevel, HUB_PATH)) return null;
+  // Managers in the quiz onboarding have their own navigation; the hub may still be locked for them.
+  if (user.accessLevel === "mop" && (pathname === "/start" || pathname.startsWith("/start/"))) return null;
 
   const showHub = pathname !== "/" && pathname !== HUB_PATH;
   const showPending =

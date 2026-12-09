@@ -35,7 +35,8 @@ export function toSessionUser(payload: SessionPayload): SessionUser {
     id: payload.id,
     login: payload.login,
     name: payload.name,
-    accessLevel: payload.accessLevel
+    accessLevel: payload.accessLevel,
+    ...(payload.ob === 1 ? { ob: 1 as const } : {})
   };
 }
 

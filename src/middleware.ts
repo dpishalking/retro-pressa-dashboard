@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { canAccessRoute, homePathForAccessLevel } from "@/lib/auth/access";
+import { canAccessApi, canAccessRoute, homePathForSession } from "@/lib/auth/access";
+import {
+  ONBOARDING_QUIZ_PATH,
+  isOnboardingAllowedApi,
+  isOnboardingAllowedPage,
+  sessionNeedsOnboarding
+} from "@/lib/auth/onboarding-gate";
 import {
   MD_PUBLIC_PREFIX,
   MANAGER_REGISTER_API,
@@ -165,6 +171,19 @@ export async function middleware(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // New manager before ROP approval: only the quiz onboarding API.
+    if (sessionNeedsOnboarding(session) && !isOnboardingAllowedApi(pathname)) {
+      return NextResponse.json(
+        { error: "Сначала пройдите онбординг", onboarding: true },
+        { status: 403 }
+      );
+    }
+
+    // Data APIs follow the same role rules as their pages (src/lib/auth/access.ts).
+    if (!canAccessApi(session.accessLevel, pathname)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     if (pathname.startsWith("/api/admin/")) {
       if (pathname.startsWith("/api/admin/users")) {
         if (session.accessLevel !== "admin" && session.accessLevel !== "rop") {
@@ -184,7 +203,7 @@ export async function middleware(request: NextRequest) {
 
   if (pathname === LOGIN_PATH) {
     if (session) {
-      return NextResponse.redirect(new URL(homePathForAccessLevel(session.accessLevel), request.url));
+      return NextResponse.redirect(new URL(homePathForSession(session), request.url));
     }
     return NextResponse.next();
   }
@@ -199,11 +218,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  if (sessionNeedsOnboarding(session) && !isOnboardingAllowedPage(pathname)) {
+    return NextResponse.redirect(new URL(ONBOARDING_QUIZ_PATH, request.url));
+  }
+
   if (canAccessRoute(session.accessLevel, pathname)) {
     return NextResponse.next();
   }
 
-  const fallbackPath = homePathForAccessLevel(session.accessLevel);
+  const fallbackPath = homePathForSession(session);
   const deniedUrl = new URL(fallbackPath, request.url);
   deniedUrl.searchParams.set("denied", "1");
   return NextResponse.redirect(deniedUrl);

@@ -3,6 +3,8 @@ import { readTrainingAdminSession } from "@/lib/training/admin-auth";
 import { deleteProduct, getProduct, updateProduct } from "@/lib/training/store";
 import { normalizeProductMaterials } from "@/lib/training/video-embed";
 import type { ProductTrainingModule } from "@/types/training";
+import { readSessionCookie } from "@/lib/auth/session";
+import { redactForSession } from "@/lib/training/redact";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -24,7 +26,8 @@ export async function GET(request: Request, context: RouteContext) {
   const raw = new URL(request.url).searchParams.get("raw") === "1";
   const product = await getProduct(id, { raw });
   if (!product) return noStoreJson({ error: "Not found" }, { status: 404 });
-  return noStoreJson({ product });
+  const session = readSessionCookie(request.headers.get("cookie"));
+  return noStoreJson({ product: redactForSession(product, session) });
 }
 
 export async function PUT(request: Request, context: RouteContext) {

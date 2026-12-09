@@ -3,6 +3,7 @@ import { approveUserRegistration, findUserByLoginAny } from "@/lib/auth/store";
 import { verifyPassword } from "@/lib/auth/password";
 import { buildSessionCookie, createSessionToken } from "@/lib/auth/session";
 import { findPartnerByUserId } from "@/lib/partners/store";
+import { toSessionUserWithGate } from "@/lib/auth/onboarding-gate";
 
 export async function POST(request: Request) {
   try {
@@ -49,12 +50,8 @@ export async function POST(request: Request) {
       }
     }
 
-    const token = createSessionToken({
-      id: user.id,
-      login: user.login,
-      name: user.name,
-      accessLevel: user.accessLevel
-    });
+    const sessionUser = toSessionUserWithGate(user);
+    const token = createSessionToken(sessionUser);
 
     const response = NextResponse.json({
       user: {
@@ -62,7 +59,8 @@ export async function POST(request: Request) {
         login: user.login,
         name: user.name,
         accessLevel: user.accessLevel
-      }
+      },
+      onboardingRequired: sessionUser.ob === 1
     });
     response.headers.set("Set-Cookie", buildSessionCookie(token));
     return response;

@@ -3,6 +3,7 @@ import { notifyManagerRegistered } from "@/lib/auth/registration-alert";
 import { registerManager, type ManagerRegisterBody } from "@/lib/auth/register-manager";
 import { assertRegisterRateLimit } from "@/lib/auth/register-rate-limit";
 import { buildSessionCookie, createSessionToken } from "@/lib/auth/session";
+import { toSessionUserWithGate } from "@/lib/auth/onboarding-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -18,16 +19,13 @@ export async function POST(request: Request) {
     }).catch((alertError) => {
       console.warn("Registration alert failed", alertError);
     });
-    const token = createSessionToken({
-      id: user.id,
-      login: user.login,
-      name: user.name,
-      accessLevel: user.accessLevel
-    });
+    const sessionUser = toSessionUserWithGate(user);
+    const token = createSessionToken(sessionUser);
     const response = NextResponse.json(
       {
         ok: true,
         login: user.login,
+        onboardingRequired: sessionUser.ob === 1,
         user: {
           id: user.id,
           login: user.login,

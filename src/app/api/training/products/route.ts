@@ -3,6 +3,8 @@ import { readTrainingAdminSession } from "@/lib/training/admin-auth";
 import { createProduct, listProducts, generateId } from "@/lib/training/store";
 import { normalizeProductMaterials } from "@/lib/training/video-embed";
 import type { ProductTrainingModule } from "@/types/training";
+import { readSessionCookie } from "@/lib/auth/session";
+import { redactForSession } from "@/lib/training/redact";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,8 +19,9 @@ function noStoreJson(body: unknown, init?: ResponseInit) {
   });
 }
 
-export async function GET() {
-  const products = await listProducts();
+export async function GET(request: Request) {
+  const session = readSessionCookie(request.headers.get("cookie"));
+  const products = (await listProducts()).map((product) => redactForSession(product, session));
   return noStoreJson({ products });
 }
 
