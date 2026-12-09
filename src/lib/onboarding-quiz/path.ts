@@ -6,6 +6,7 @@ import {
   ONB_MAX_STEPS_PER_PRODUCT,
   ONB_MIN_STEPS_PER_PRODUCT
 } from "@/lib/onboarding-quiz/constants";
+import { DEFAULT_ONBOARDING_PATH_CONFIG, type OnboardingPathConfig } from "@/lib/onboarding-quiz/path-config";
 import type { OnbBlock, OnbLevel, OnbMedia, OnbPath, OnbQuestion, OnbStep } from "@/lib/onboarding-quiz/types";
 
 type ProductField = keyof Pick<
@@ -313,25 +314,47 @@ export function buildCrmLevel(module: TrainingTrackModule): OnbLevel {
   };
 }
 
-/** Products (by sortOrder) then CRM modules (by sortOrder). Content comes from the live catalogs as is. */
-export function buildOnboardingPath(products: ProductTrainingModule[], crmModules: TrainingTrackModule[]): OnbPath {
-  const productLevels = [...products]
-    .filter((product) => !isFinalExamProduct(product))
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title, "ru"))
-    .map(buildProductLevel);
-  const crmLevels = [...crmModules]
-    .filter((module) => module.stageId === "crm" || !module.stageId)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map(buildCrmLevel);
+/**
+ * Mandatory quiz path: the products listed in data/onboarding/path.json, in that order,
+ * then the CRM modules (by sortOrder) when includeCrm is on. Other products stay in the
+ * catalog and in /training but are not part of the quiz, and their questions are not in
+ * the final-test pool. Content comes from the live catalogs as is.
+ */
+export function buildOnboardingPath(
+  products: ProductTrainingModule[],
+  crmModules: TrainingTrackModule[],
+  config: OnboardingPathConfig = DEFAULT_ONBOARDING_PATH_CONFIG
+): OnbPath {
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const chosen: ProductTrainingModule[] = [];
+  for (const id of config.productIds) {
+    const product = byId.get(id);
+    if (!product || isFinalExamProduct(product) || chosen.includes(product)) continue;
+    chosen.push(product);
+  }
+  const productLevels = chosen.map(buildProductLevel);
+  const crmLevels = config.includeCrm
+    ? [...crmModules]
+        .filter((module) => module.stageId === "crm" || !module.stageId)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map(buildCrmLevel)
+    : [];
   const levels = [...productLevels, ...crmLevels].filter((level) => level.steps.length > 0);
 
+  // Final-test pool = questions of the levels in the path only.
+  const inPath = new Set(levels.map((level) => level.id));
   const questions = new Map<string, OnbQuestion>();
-  for (const product of products) {
-    if (isFinalExamProduct(product)) continue;
-    for (const question of toOnbQuestions(`p.${product.id}`, product.questions)) questions.set(question.id, question);
+  for (const product of chosen) {
+    for (const question of toOnbQuestions(`p.${product.id}`, product.questions)) {
+      if (inPath.has(question.levelId)) questions.set(question.id, question);
+    }
   }
-  for (const module of crmModules) {
-    for (const question of toOnbQuestions(`c.${module.id}`, module.questions)) questions.set(question.id, question);
+  if (config.includeCrm) {
+    for (const module of crmModules) {
+      for (const question of toOnbQuestions(`c.${module.id}`, module.questions)) {
+        if (inPath.has(question.levelId)) questions.set(question.id, question);
+      }
+    }
   }
   return { levels, questions };
 }

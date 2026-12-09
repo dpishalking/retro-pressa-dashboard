@@ -1,0 +1,11 @@
+{
+  "_comment": "Обязательная часть квиз-онбординга (/start). Продукты идут в этом порядке, затем этап CRM. Остальные продукты остаются в каталоге и в /training, но в квиз не попадают. Чтобы добавить продукт, впишите его id из data/training/products.json.",
+  "productIds": [
+    "personal-newspaper",
+    "retro-newspaper",
+    "personal-magazine",
+    "life-story",
+    "glossy-magazine"
+  ],
+  "includeCrm": true
+}

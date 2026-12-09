@@ -38,6 +38,7 @@ async function main() {
   );
 
   const { buildOnboardingPath } = await import("@/lib/onboarding-quiz/path");
+  const { DEFAULT_ONBOARDING_PATH_CONFIG } = await import("@/lib/onboarding-quiz/path-config");
   const grading = await import("@/lib/onboarding-quiz/grading");
   const progress = await import("@/lib/onboarding-quiz/progress");
   const gate = await import("@/lib/auth/onboarding-gate");
@@ -57,7 +58,20 @@ async function main() {
   const onbPath = buildOnboardingPath(products, crm);
   const productLevels = onbPath.levels.filter((level) => level.kind === "product");
   const crmLevels = onbPath.levels.filter((level) => level.kind === "crm");
-  assert.equal(productLevels.length, products.filter((product) => product.id !== "final-exam").length, "every product is a level");
+  // Only the configured core products are in the quiz, in the configured order.
+  assert.deepEqual(
+    productLevels.map((level) => level.sourceId),
+    ["personal-newspaper", "retro-newspaper", "personal-magazine", "life-story", "glossy-magazine"],
+    "quiz has the 5 core products in order"
+  );
+  assert.deepEqual(DEFAULT_ONBOARDING_PATH_CONFIG.productIds, productLevels.map((level) => level.sourceId), "path.json drives the order");
+  const removed = products.filter((product) => product.id !== "final-exam" && !productLevels.some((level) => level.sourceId === product.id));
+  assert.ok(removed.length > 0, "catalog has other products that are not in the quiz");
+  for (const product of removed) {
+    assert.ok(![...onbPath.questions.values()].some((question) => question.levelId === `p.${product.id}`), `${product.id}: removed product not in final pool`);
+  }
+  const custom = buildOnboardingPath(products, crm, { productIds: ["glossy-magazine", "life-story", "no-such-product"], includeCrm: false });
+  assert.deepEqual(custom.levels.map((level) => level.id), ["p.glossy-magazine", "p.life-story"], "config controls products, order and CRM");
   assert.equal(crmLevels.length, crm.length, "every CRM module is a level");
   assert.equal(onbPath.levels[0].kind, "product", "products come first");
   assert.equal(onbPath.levels.at(-1)?.kind, "crm", "CRM comes after products");
@@ -122,6 +136,22 @@ async function main() {
   assert.equal(view.levels[1].status, "current");
   assert.equal(view.levels[2].status, "locked");
   assert.ok(view.percent > 0 && view.percent < 100);
+
+  // ——— Old progress on products removed from the quiz is ignored, not an error ———
+  const legacy = progress.createEmptyState("legacy", "Legacy");
+  const legacyFirstStep = l1.steps[0];
+  legacy.steps[progress.stepKey(l1.id, legacyFirstStep.id)] = { passedAt: now, attempts: 1, lastScore: 100 };
+  for (const product of removed) {
+    legacy.steps[progress.stepKey(`p.${product.id}`, "what")] = { passedAt: now, attempts: 1, lastScore: 100 };
+    legacy.steps[progress.stepKey(`p.${product.id}`, "who")] = { passedAt: now, attempts: 1, lastScore: 100 };
+  }
+  const legacyView = progress.buildProgressView(onbPath, legacy);
+  assert.equal(legacyView.doneSteps, 1, "only steps of levels in the path count");
+  assert.equal(legacyView.totalSteps, onbPath.levels.reduce((sum, level) => sum + level.steps.length, 0));
+  assert.equal(legacyView.percent, Math.round((1 / legacyView.totalSteps) * 100), "percent recalculated over the new path");
+  assert.equal(legacyView.currentLevelId, l1.id);
+  assert.equal(progress.canOpenLevel(onbPath, legacy, l2.id), false);
+  assert.equal(legacyView.xp, 10);
 
   // ——— Final test question pick ———
   const picked = progress.pickFinalQuestionIds(onbPath);

@@ -150,6 +150,11 @@ export async function submitFinal(user: Pick<SessionUser, "id" | "name">, examId
   const { state, result } = await updateOnboardingState(user.id, user.name, (current) => {
     const exam = current.final.current;
     if (!exam || exam.examId !== examId) throw new OnboardingError("Тест устарел, откройте его заново", 409);
+    // The path changed (e.g. products removed from the quiz) while this exam was open.
+    if (!exam.questionIds.every((id) => path.questions.has(id))) {
+      current.final.current = undefined;
+      throw new OnboardingError("Список вопросов обновился, откройте тест заново", 409);
+    }
     const questions = questionsFor(path, exam.questionIds);
     const { graded, correct, total, scorePercent } = gradeSet(questions, Array.isArray(answers) ? answers : []);
     const passed = scorePercent >= ONB_FINAL_PASS_PERCENT;
