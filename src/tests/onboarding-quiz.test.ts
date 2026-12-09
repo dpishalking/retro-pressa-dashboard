@@ -281,6 +281,53 @@ async function main() {
   assert.equal((await service.getProgress(newUser)).view.final.status, "approved");
   assert.equal((await authStore.findUserById("user-old"))?.onboardingRequired ?? false, false, "old manager untouched");
 
+  // ——— Admin panel: managers created there are gated too; other roles and existing users are not ———
+  const adminUsersRoute = await import("@/app/api/admin/users/route");
+  const adminCookie = `${session.getSessionCookieName()}=${session.createSessionToken({ id: "admin-default", login: "admin", name: "Админ", accessLevel: "admin" })}`;
+  const ropCookie = `${session.getSessionCookieName()}=${session.createSessionToken({ id: "user-rop", login: "rop", name: "Ольга РОП", accessLevel: "rop" })}`;
+  const createViaAdmin = (cookie: string, body: Record<string, unknown>) =>
+    adminUsersRoute.POST(
+      new Request("http://localhost/api/admin/users", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify(body)
+      })
+    );
+  const createdMop = await createViaAdmin(adminCookie, { login: "admin-made-mop", password: "password123", name: "Создан админом", accessLevel: "mop" });
+  assert.equal(createdMop.status, 201, "admin creates a manager");
+  const createdMopUser = ((await createdMop.json()) as { user: { id: string } }).user;
+  const storedMop = await authStore.findUserById(createdMopUser.id);
+  assert.equal(storedMop?.onboardingRequired, true, "manager created by admin gets the quiz gate");
+  assert.equal(gate.userNeedsOnboarding(storedMop), true);
+  assert.equal(gate.toSessionUserWithGate(storedMop!).ob, 1, "their session carries the gate");
+
+  const createdByRop = await createViaAdmin(ropCookie, { login: "rop-made-mop", password: "password123", name: "Создан РОПом", accessLevel: "mop" });
+  assert.equal(createdByRop.status, 201, "rop creates a manager");
+  const createdByRopUser = ((await createdByRop.json()) as { user: { id: string } }).user;
+  assert.equal((await authStore.findUserById(createdByRopUser.id))?.onboardingRequired, true, "manager created by ROP gets the quiz gate");
+
+  const createdAdmin = await createViaAdmin(adminCookie, { login: "admin-made-rop", password: "password123", name: "Новый РОП", accessLevel: "rop" });
+  assert.equal(createdAdmin.status, 201);
+  const createdRopUser = ((await createdAdmin.json()) as { user: { id: string } }).user;
+  assert.equal((await authStore.findUserById(createdRopUser.id))?.onboardingRequired ?? false, false, "non-manager roles are not gated");
+
+  // Editing an existing manager in the admin panel does not switch the gate on.
+  const editOld = await adminUsersRoute.PUT(
+    new Request("http://localhost/api/admin/users", {
+      method: "PUT",
+      headers: { "content-type": "application/json", cookie: adminCookie },
+      body: JSON.stringify({ id: "user-old", name: "Старый менеджер (правка)" })
+    })
+  );
+  assert.equal(editOld.status, 200);
+  assert.equal((await authStore.findUserById("user-old"))?.onboardingRequired ?? false, false, "editing an existing manager keeps them ungated");
+
+  // Admins can review finals at /start/review (no ROP accounts in prod).
+  assert.equal(access.canAccessRoute("admin", "/start/review"), true, "admin can open the review page");
+  const adminReview = await import("@/app/api/onboarding/review/route");
+  const adminReviewRes = await adminReview.GET(new Request("http://localhost/api/onboarding/review", { headers: { cookie: adminCookie } }));
+  assert.equal(adminReviewRes.status, 200, "admin can list finals for review");
+
   console.log("onboarding-quiz tests passed");
 }
 
