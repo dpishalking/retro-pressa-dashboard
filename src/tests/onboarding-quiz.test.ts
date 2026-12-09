@@ -37,7 +37,7 @@ async function main() {
     })
   );
 
-  const { buildOnboardingPath } = await import("@/lib/onboarding-quiz/path");
+  const { buildOnboardingPath, assignQuestionsToSteps } = await import("@/lib/onboarding-quiz/path");
   const { DEFAULT_ONBOARDING_PATH_CONFIG } = await import("@/lib/onboarding-quiz/path-config");
   const grading = await import("@/lib/onboarding-quiz/grading");
   const progress = await import("@/lib/onboarding-quiz/progress");
@@ -102,6 +102,58 @@ async function main() {
     const assigned = level.steps.reduce((sum, step) => sum + step.questionIds.length, 0);
     assert.equal(assigned, Math.min(questionsInLevel, level.steps.length * 3), `${level.id}: questions spread over steps`);
   }
+  // Explicit step mapping: every core-product question names its step and lands there (3 per step).
+  for (const level of productLevels) {
+    const product = products.find((item) => `p.${item.id}` === level.id)!;
+    assert.equal(product.questions.length, 15, `${product.id}: 15 questions`);
+    for (const step of level.steps) {
+      const placed = step.questionIds.map((id) => onbPath.questions.get(id)!);
+      assert.equal(placed.length, 3, `${level.id}/${step.id}: 3 questions`);
+      assert.ok(placed.every((question) => question.step === step.id), `${level.id}/${step.id}: questions follow their explicit step`);
+    }
+  }
+  {
+    // Questions without a step keep the word-overlap fallback; a split step spreads its questions over the parts.
+    const mk = (id: string, step?: string, order = 1) => ({ id, levelId: "l", originalId: id, text: id, type: "single" as const, sortOrder: order, step, answers: [{ id: `${id}-a`, text: "a", isCorrect: true }] });
+    const mkStep = (id: string) => ({ id, title: id, emoji: "x", blocks: [{ text: "какой-то текст про газету" }], media: [], questionIds: [] as string[] });
+    const placed = assignQuestionsToSteps(
+      [mkStep("what"), mkStep("what-2"), mkStep("who")],
+      [mk("q1", "what", 1), mk("q2", "what", 2), mk("q3", "who", 3), mk("q4", "who", 4), mk("q5", undefined, 5)]
+    );
+    assert.ok(placed[0].questionIds.includes("q1") && !placed[0].questionIds.includes("q2"), "first part of a split step");
+    assert.ok(placed[1].questionIds.includes("q2") && !placed[1].questionIds.includes("q1"), "second part of a split step");
+    assert.ok(placed[2].questionIds.includes("q3") && placed[2].questionIds.includes("q4"), "who step keeps its own questions");
+    assert.equal(new Set(placed.flatMap((step) => step.questionIds)).size, 5, "every question placed once");
+  }
+
+  // Question quality rules for the core products: short stems, similar option lengths, correct answer is not the giveaway.
+  {
+    let longest = 0;
+    let total = 0;
+    for (const level of productLevels) {
+      for (const question of [...onbPath.questions.values()].filter((item) => item.levelId === level.id)) {
+        total += 1;
+        assert.equal(question.type, "single", `${question.id}: single choice`);
+        assert.equal(question.answers.length, 3, `${question.id}: 3 options`);
+        assert.equal(question.answers.filter((answer) => answer.isCorrect).length, 1, `${question.id}: one correct option`);
+        assert.ok(question.text.split(/\s+/).length <= 15, `${question.id}: stem up to 15 words`);
+        const lengths = question.answers.map((answer) => answer.text.length);
+        const max = Math.max(...lengths);
+        const min = Math.min(...lengths);
+        assert.ok(max / min <= 1.25 || max - min <= 6, `${question.id}: options of similar length (${lengths.join("/")})`);
+        const correct = question.answers.find((answer) => answer.isCorrect)!;
+        if (correct.text.length === max && lengths.filter((length) => length === max).length === 1) longest += 1;
+      }
+    }
+    assert.ok(longest / total <= 0.35, `correct answer is the longest in ${longest}/${total} questions (limit 35%)`);
+  }
+  // Internal jargon is not used in the core quizzes (one definition question is allowed).
+  const questionsWith = (re: RegExp) =>
+    [...onbPath.questions.values()].filter((question) => re.test([question.text, ...question.answers.map((answer) => answer.text)].join(" "))).length;
+  assert.ok(questionsWith(/Party Page/) <= 1, "Party Page is asked about once (definition), not sprinkled everywhere");
+  assert.ok(questionsWith(/Репродукци/) <= 2, "«Репродукция» is asked about only as a definition and as the chat name");
+  assert.ok(questionsWith(/(^|\s)чат/i) <= 1, "the internal chat is mentioned in one question at most");
+
   // Text comes from the catalog verbatim (no invented facts).
   const firstProduct = products.find((product) => `p.${product.id}` === productLevels[0].id)!;
   const allText = productLevels[0].steps.flatMap((step) => step.blocks.map((block) => block.text)).join("\n\n");

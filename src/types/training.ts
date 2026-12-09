@@ -46,6 +46,11 @@ export type QuizQuestion = {
   type: QuestionType;
   answers: QuizAnswer[];
   sortOrder: number;
+  /**
+   * Onboarding quiz only: which product step the question belongs to
+   * ("what" | "who" | "why" | "objections" | "pitch"). Without it the question is placed by word overlap.
+   */
+  step?: string;
 };
 
 export type TrainingTrackSection = {

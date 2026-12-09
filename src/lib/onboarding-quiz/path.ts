@@ -161,14 +161,41 @@ function stems(text: string): Set<string> {
   return set;
 }
 
+/** "what-2" (a split part of the "what" step) -> "what". */
+function baseStepId(id: string) {
+  return id.replace(/-\d+$/, "");
+}
+
 /**
- * Put 2–3 of the existing questions after the step they are most about (word overlap),
- * at most ONB_MAX_QUESTIONS_PER_STEP per step. Extra questions stay for the final test only.
+ * Put 2–3 questions after the step they belong to, at most ONB_MAX_QUESTIONS_PER_STEP per step.
+ * A question with an explicit `step` ("what" | "who" | "why" | "objections" | "pitch") goes to that step
+ * (spread over its parts when the step was split). Questions without it are placed by word overlap.
+ * Extra questions stay for the final test only.
  */
 export function assignQuestionsToSteps(steps: OnbStep[], questions: OnbQuestion[]): OnbStep[] {
   const cap = ONB_MAX_QUESTIONS_PER_STEP;
+  const buckets: OnbQuestion[][] = steps.map(() => []);
+  const pinned = new Set<string>();
+
+  // 1. Explicit placement.
+  const rest: OnbQuestion[] = [];
+  for (const question of questions) {
+    const key = question.step?.trim();
+    const candidates = key ? steps.map((step, index) => ({ step, index })).filter((item) => baseStepId(item.step.id) === key) : [];
+    const target = candidates
+      .filter((item) => buckets[item.index].length < cap)
+      .sort((a, b) => buckets[a.index].length - buckets[b.index].length || a.index - b.index)[0];
+    if (!target) {
+      rest.push(question);
+      continue;
+    }
+    buckets[target.index].push(question);
+    pinned.add(question.id);
+  }
+
+  // 2. The rest by word overlap with the step text.
   const stepStems = steps.map((step) => stems(step.blocks.map((block) => `${block.heading ?? ""} ${block.text}`).join(" ")));
-  const scored = questions.map((question, order) => {
+  const scored = rest.map((question, order) => {
     const qStems = stems(`${question.text} ${question.answers.map((answer) => answer.text).join(" ")}`);
     const scores = stepStems.map((set) => {
       let hits = 0;
@@ -178,32 +205,29 @@ export function assignQuestionsToSteps(steps: OnbStep[], questions: OnbQuestion[
     return { question, order, scores, best: Math.max(0, ...scores) };
   });
 
-  const buckets: OnbQuestion[][] = steps.map(() => []);
-  const bucketScores: number[][] = steps.map(() => []);
-  const leftovers: typeof scored = [];
-
   // Most confident questions first; ties keep the author's order.
   for (const item of [...scored].sort((a, b) => b.best - a.best || a.order - b.order)) {
     const ranked = item.scores
       .map((score, index) => ({ score, index }))
       .sort((a, b) => b.score - a.score || a.index - b.index);
     const target = ranked.find((entry) => buckets[entry.index].length < cap);
-    if (!target) {
-      leftovers.push(item);
-      continue;
-    }
-    buckets[target.index].push(item.question);
-    bucketScores[target.index].push(item.scores[target.index]);
+    if (target) buckets[target.index].push(item.question);
   }
 
-  // Steps with fewer than 2 questions borrow from steps that have 3.
+  // Steps with fewer than 2 questions borrow from steps that have 3 (never an explicitly placed one).
   for (let index = 0; index < steps.length; index += 1) {
     while (buckets[index].length < 2) {
-      const donor = buckets.findIndex((bucket, donorIndex) => donorIndex !== index && bucket.length > 2);
-      if (donor < 0) break;
-      const moved = buckets[donor].pop();
-      bucketScores[donor].pop();
-      if (moved) buckets[index].push(moved);
+      let moved: OnbQuestion | undefined;
+      for (let donor = 0; donor < buckets.length && !moved; donor += 1) {
+        if (donor === index || buckets[donor].length <= 2) continue;
+        for (let position = buckets[donor].length - 1; position >= 0; position -= 1) {
+          if (pinned.has(buckets[donor][position].id)) continue;
+          [moved] = buckets[donor].splice(position, 1);
+          break;
+        }
+      }
+      if (!moved) break;
+      buckets[index].push(moved);
     }
   }
 
