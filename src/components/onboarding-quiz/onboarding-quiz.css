@@ -1,0 +1,366 @@
+/*
+ * Quiz onboarding visuals. Ideas adapted from 21st.dev (rewritten, no new deps):
+ * - Lesson Path (@ham7a311): winding S-curve of round nodes, bobbing "Старт" flag, grey locked nodes.
+ * - Progress Bar (@ddoemonn): animated fill with a soft shimmer.
+ * - Onboarding Stepper (@emiralbayrak038): filling connectors, number → check morph.
+ * - Burst (@tinkerers-labs): canvas confetti that stops its loop when done (see confetti-burst.tsx).
+ */
+
+.oq-progress {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: #f1e7e4;
+  overflow: hidden;
+}
+.oq-progress__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e11d48, #f97316);
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oq-progress__fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.45) 45%, transparent 70%);
+  transform: translateX(-100%);
+  animation: oq-shimmer 2.4s ease-in-out infinite;
+}
+
+/* ——— Level map (winding path) ——— */
+.oq-path {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 0 24px;
+}
+.oq-stop {
+  position: relative;
+  transform: translateX(calc(var(--x, 0) * 110px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.oq-node {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border-radius: 999px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  cursor: pointer;
+  color: #fff;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.16);
+}
+.oq-node:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+}
+.oq-node[data-state="done"] {
+  background: linear-gradient(160deg, #fb7185, #e11d48);
+}
+.oq-node[data-state="current"] {
+  background: linear-gradient(160deg, #fb923c, #e11d48);
+  box-shadow: 0 7px 0 #9f1239, 0 0 0 8px rgba(225, 29, 72, 0.14);
+  animation: oq-pulse 2.2s ease-in-out infinite;
+}
+.oq-node[data-state="locked"] {
+  background: #e7e5e4;
+  color: #a8a29e;
+  cursor: not-allowed;
+}
+.oq-node[data-kind="crm"][data-state="done"] {
+  background: linear-gradient(160deg, #60a5fa, #2563eb);
+}
+.oq-node[data-kind="final"][data-state="current"],
+.oq-node[data-kind="final"][data-state="done"] {
+  background: linear-gradient(160deg, #fcd34d, #f59e0b);
+  box-shadow: 0 7px 0 #b45309, 0 0 0 8px rgba(245, 158, 11, 0.18);
+}
+.oq-node__ring {
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.oq-flag {
+  position: absolute;
+  top: -34px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: #fff;
+  color: #e11d48;
+  font-weight: 800;
+  font-size: 13px;
+  border: 2px solid #fecdd3;
+  white-space: nowrap;
+  animation: oq-bob 1.6s ease-in-out infinite;
+}
+.oq-flag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border-right: 2px solid #fecdd3;
+  border-bottom: 2px solid #fecdd3;
+  transform: translateX(-50%) rotate(45deg);
+}
+.oq-stop[data-state="current"] {
+  margin-top: 34px; /* room for the bobbing «Старт» flag */
+}
+.oq-stop__label {
+  margin-top: 10px;
+  max-width: 190px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #44403c;
+}
+.oq-stop[data-state="locked"] .oq-stop__label {
+  color: #a8a29e;
+}
+.oq-chapter {
+  width: 100%;
+  border-radius: 20px;
+  padding: 16px 20px;
+  color: #fff;
+}
+
+/* ——— Stepper ——— */
+.oq-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.oq-stepper__dot {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+  background: #f5f5f4;
+  color: #a8a29e;
+  border: 2px solid #e7e5e4;
+  transition: all 0.35s ease;
+}
+.oq-stepper__dot[data-state="current"] {
+  background: #fff;
+  color: #e11d48;
+  border-color: #e11d48;
+  transform: scale(1.08);
+}
+.oq-stepper__dot[data-state="done"] {
+  background: #e11d48;
+  color: #fff;
+  border-color: #e11d48;
+}
+.oq-stepper__dot svg {
+  animation: oq-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.oq-stepper__bar {
+  flex: 1;
+  height: 4px;
+  margin: 0 4px;
+  border-radius: 999px;
+  background: #e7e5e4;
+  overflow: hidden;
+}
+.oq-stepper__bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #e11d48;
+  transition: width 0.6s ease;
+}
+.oq-stepper__bar[data-filled="true"] > span {
+  width: 100%;
+}
+
+/* ——— Step card & quiz ——— */
+.oq-slide-in {
+  animation: oq-slide 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oq-answer {
+  width: 100%;
+  text-align: left;
+  border-radius: 16px;
+  border: 2px solid #e7e5e4;
+  border-bottom-width: 4px;
+  background: #fff;
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #292524;
+  cursor: pointer;
+}
+.oq-answer:hover:not(:disabled) {
+  border-color: #fda4af;
+  background: #fff1f2;
+}
+.oq-answer[data-selected="true"] {
+  border-color: #e11d48;
+  background: #fff1f2;
+}
+.oq-answer[data-result="correct"] {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  animation: oq-pop 0.35s ease;
+}
+.oq-answer[data-result="wrong"] {
+  border-color: #dc2626;
+  background: #fef2f2;
+  animation: oq-shake 0.4s ease;
+}
+.oq-answer:disabled {
+  cursor: default;
+}
+.oq-toast {
+  animation: oq-rise 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.oq-xp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 800;
+  font-size: 13px;
+}
+.oq-xp--float {
+  animation: oq-float 1.4s ease forwards;
+}
+.oq-trophy {
+  animation: oq-trophy 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.oq-prose p + p {
+  margin-top: 0.85em;
+}
+
+@keyframes oq-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes oq-pulse {
+  0%,
+  100% {
+    box-shadow: 0 7px 0 #9f1239, 0 0 0 6px rgba(225, 29, 72, 0.14);
+  }
+  50% {
+    box-shadow: 0 7px 0 #9f1239, 0 0 0 14px rgba(225, 29, 72, 0.05);
+  }
+}
+@keyframes oq-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes oq-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes oq-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+@keyframes oq-slide {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes oq-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes oq-float {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+@keyframes oq-trophy {
+  0% {
+    transform: scale(0.3) rotate(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oq-progress__fill::after,
+  .oq-node[data-state="current"],
+  .oq-flag,
+  .oq-slide-in,
+  .oq-answer,
+  .oq-toast,
+  .oq-xp--float,
+  .oq-trophy,
+  .oq-stepper__dot svg {
+    animation: none !important;
+  }
+  .oq-progress__fill,
+  .oq-stepper__bar > span {
+    transition: none;
+  }
+}
+@media (max-width: 520px) {
+  .oq-stop {
+    transform: translateX(calc(var(--x, 0) * 64px));
+  }
+}

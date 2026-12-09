@@ -13,6 +13,7 @@ import type {
   UserTrainingProgress
 } from "@/types/training";
 import { generateId } from "@/lib/training/id";
+import { withKeyLock, writeFileAtomic } from "@/lib/fs-safe";
 import { normalizeProductMaterials } from "@/lib/training/video-embed";
 import { isFinalExamProduct, isFinalExamUnlocked } from "@/lib/training/final-exam";
 import { scoreQuizSubmission } from "@/lib/training/quiz-scoring";
@@ -191,7 +192,8 @@ export async function readUserProgress(userId: string): Promise<UserTrainingProg
 
 export async function writeUserProgress(progress: UserTrainingProgress) {
   await ensureTrainingDirs();
-  await writeFile(progressFilePath(progress.userId), JSON.stringify(progress, null, 2), "utf8");
+  // Atomic write: a crash or a parallel reader never sees half a progress file.
+  await writeFileAtomic(progressFilePath(progress.userId), JSON.stringify(progress, null, 2));
 }
 
 async function resolveProgressUser(userId: string, userName?: string) {
@@ -199,6 +201,11 @@ async function resolveProgressUser(userId: string, userName?: string) {
   const seedUser = trainingUsers.find((item) => item.id === userId);
   const name = userName ?? authUser?.name ?? seedUser?.name ?? userId;
   return { userId, userName: name };
+}
+
+/** Per-user lock around read-modify-write of progress/<userId>.json (same Node process). */
+function withProgressLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  return withKeyLock(`training-progress:${userId}`, fn);
 }
 
 export async function getOrCreateUserProgress(userId: string, userName?: string): Promise<UserTrainingProgress> {
@@ -237,7 +244,7 @@ export function resolveProductStatus(progress: UserTrainingProgress, productId: 
   return getProductProgress(progress, productId)?.status ?? "not_started";
 }
 
-export async function markModuleStarted(userId: string, stageId: TrackStageId, moduleId: string) {
+async function markModuleStartedUnlocked(userId: string, stageId: TrackStageId, moduleId: string) {
   const progress = await getOrCreateUserProgress(userId);
   const existing = getTrackModuleProgress(progress, stageId, moduleId);
   const now = new Date().toISOString();
@@ -259,7 +266,7 @@ export async function markModuleStarted(userId: string, stageId: TrackStageId, m
   return progress;
 }
 
-export async function markProductStarted(userId: string, productId: string) {
+async function markProductStartedUnlocked(userId: string, productId: string) {
   const progress = await getOrCreateUserProgress(userId);
   const existing = getProductProgress(progress, productId);
   const now = new Date().toISOString();
@@ -280,7 +287,7 @@ export async function markProductStarted(userId: string, productId: string) {
   return progress;
 }
 
-export async function submitQuiz(submission: QuizSubmission) {
+async function submitQuizUnlocked(submission: QuizSubmission) {
   if (submission.moduleId && submission.stageId) {
     return submitModuleQuiz(submission);
   }
@@ -439,7 +446,7 @@ export async function getTrainingOverview(userId: string): Promise<TrainingOverv
   return buildTrainingOverview(products, crmModules, progress, practiceModules);
 }
 
-export async function markBotScenarioStarted(userId: string, scenarioId: string) {
+async function markBotScenarioStartedUnlocked(userId: string, scenarioId: string) {
   const progress = await getOrCreateUserProgress(userId);
   const now = new Date().toISOString();
   const scenarios = progress.botScenarios ?? [];
@@ -461,7 +468,7 @@ export async function markBotScenarioStarted(userId: string, scenarioId: string)
   return progress;
 }
 
-export async function markBotScenarioCompleted(userId: string, scenarioId: string) {
+async function markBotScenarioCompletedUnlocked(userId: string, scenarioId: string) {
   const progress = await getOrCreateUserProgress(userId);
   const now = new Date().toISOString();
   const scenarios = progress.botScenarios ?? [];
@@ -518,4 +525,24 @@ export function listTrainingUsers() {
 
 export function getTrainingUser(userId: string) {
   return trainingUsers.find((user) => user.id === userId) ?? null;
+}
+
+export function markModuleStarted(userId: string, stageId: TrackStageId, moduleId: string) {
+  return withProgressLock(userId, () => markModuleStartedUnlocked(userId, stageId, moduleId));
+}
+
+export function markProductStarted(userId: string, productId: string) {
+  return withProgressLock(userId, () => markProductStartedUnlocked(userId, productId));
+}
+
+export function markBotScenarioStarted(userId: string, scenarioId: string) {
+  return withProgressLock(userId, () => markBotScenarioStartedUnlocked(userId, scenarioId));
+}
+
+export function markBotScenarioCompleted(userId: string, scenarioId: string) {
+  return withProgressLock(userId, () => markBotScenarioCompletedUnlocked(userId, scenarioId));
+}
+
+export function submitQuiz(submission: QuizSubmission) {
+  return withProgressLock(submission.userId, () => submitQuizUnlocked(submission));
 }

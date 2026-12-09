@@ -64,7 +64,9 @@ export async function POST(request: Request) {
       bitrixUserId: body.bitrixUserId,
       mopPayTrack: body.mopPayTrack,
       internshipStartedOn: body.internshipStartedOn,
-      approvedAt: body.approvedAt
+      approvedAt: body.approvedAt,
+      // Managers created in the admin panel go through the quiz onboarding too (only new ones).
+      onboardingRequired: body.accessLevel === "mop"
     });
 
     return NextResponse.json({ user }, { status: 201 });

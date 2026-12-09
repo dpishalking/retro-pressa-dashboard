@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, BarChart3, BookOpen, ClipboardCheck, Handshake, LogOut, Settings, Target, Trophy, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, ClipboardCheck, Gamepad2, Handshake, LogOut, Settings, Target, Trophy, UserRound, type LucideIcon } from "lucide-react";
 import { canSeeOfficeSection } from "@/lib/auth/access";
 import { canAccessUserManagement, pendingRegistrationPhrase, USER_MANAGEMENT_PATH } from "@/lib/auth/admin-users-auth";
 import { HUB_PATH } from "@/lib/auth/routes";
@@ -84,6 +84,14 @@ const officeSections: OfficeSection[] = [
         icon: ClipboardCheck,
         status: "active",
         accent: "text-violet-600 bg-violet-50"
+      },
+      {
+        href: "/start/review",
+        title: "Онбординг-квиз",
+        description: "Новые менеджеры: уровни, финальный тест и ваше подтверждение доступа.",
+        icon: Gamepad2,
+        status: "active",
+        accent: "text-amber-600 bg-amber-50"
       }
     ]
   }

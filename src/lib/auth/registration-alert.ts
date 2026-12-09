@@ -60,3 +60,16 @@ export async function notifyManagerRegistered(user: RegisteredManager): Promise<
     console.warn("Registration alert missed some chats", failed);
   }
 }
+
+/** Same Telegram chats as the registration alert. Does not throw. */
+export async function notifyAlertChats(text: string): Promise<boolean> {
+  const { token, chatIds } = alertConfig();
+  if (!token || chatIds.length === 0) {
+    console.warn("Telegram alert skipped: Telegram is not configured");
+    return false;
+  }
+  const results = await Promise.allSettled(chatIds.map((chatId) => sendTelegram(token, chatId, text)));
+  const delivered = results.some((result) => result.status === "fulfilled");
+  if (!delivered) console.warn("Telegram alert was not delivered", results);
+  return delivered;
+}

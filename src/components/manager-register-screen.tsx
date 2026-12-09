@@ -40,10 +40,10 @@ export function ManagerRegisterScreen() {
           password: form.password
         })
       });
-      const payload = await readJsonResponse<{ error?: string }>(response);
+      const payload = await readJsonResponse<{ error?: string; onboardingRequired?: boolean }>(response);
       if (!response.ok) throw new Error(payload.error ?? "Не удалось зарегистрироваться");
       await refresh();
-      router.replace(homePathForAccessLevel("mop"));
+      router.replace(payload.onboardingRequired ? "/start" : homePathForAccessLevel("mop"));
       router.refresh();
     } catch (error) {
       setStatus({

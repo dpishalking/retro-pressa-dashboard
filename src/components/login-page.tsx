@@ -34,6 +34,7 @@ export function LoginPage() {
       const data = (await response.json()) as {
         error?: string;
         user?: { accessLevel: AccessLevel };
+        onboardingRequired?: boolean;
       };
 
       if (!response.ok) {
@@ -43,9 +44,14 @@ export function LoginPage() {
 
       await refresh();
       const next = searchParams.get("next");
-      const roleHome = data.user ? homePathForAccessLevel(data.user.accessLevel) : homePathForAccessLevel("mop");
+      const roleHome = data.onboardingRequired
+        ? "/start"
+        : data.user
+          ? homePathForAccessLevel(data.user.accessLevel)
+          : homePathForAccessLevel("mop");
       const canUseNext =
         Boolean(data.user) &&
+        !data.onboardingRequired &&
         Boolean(next) &&
         next!.startsWith("/") &&
         next !== "/" &&
