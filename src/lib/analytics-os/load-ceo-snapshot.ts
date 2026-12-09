@@ -25,7 +25,7 @@ import {
   pipelineAgeAnalysis,
   sumDelivery,
 } from "@/lib/analytics-os/decision-extras";
-import { buildGa4TrafficMetrics } from "@/lib/analytics-os/ga4-warehouse";
+import { buildGa4TrafficMetrics, type loadGa4WarehouseMonth } from "@/lib/analytics-os/ga4-warehouse";
 import { metricValue, noDataMetric } from "@/lib/analytics-os/metric-value";
 import {
   analyticsPeriodToLegacy,
@@ -224,7 +224,8 @@ export async function loadCeoSnapshot(options: LoadCeoSnapshotOptions = {}): Pro
   const daysRemaining = Math.max(0, calendarDays - daysElapsed);
   const currentMonthEarly = currentAnalyticsPeriod(now);
   const throughDateEarly = period >= currentMonthEarly ? rigaYesterdayIso(now) : null;
-  const ga4Warehouse = null;
+  // Live GA4 pulls are off (0039ebe); keep the warehouse type so the build type-checks.
+  const ga4Warehouse = null as Awaited<ReturnType<typeof loadGa4WarehouseMonth>> | null;
 
   let monthlyPlanBundle: Awaited<ReturnType<typeof pullMonthlyPlanIndicators>> | null = null;
   try {
