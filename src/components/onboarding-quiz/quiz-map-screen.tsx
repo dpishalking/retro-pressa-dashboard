@@ -191,8 +191,14 @@ export function QuizMapScreen() {
         ) : null}
       </header>
 
-      {renderChapter("Наши продукты", "Глава 1", productLevels, "linear-gradient(120deg,#e11d48,#f97316)")}
-      {renderChapter("CRM и архив", "Глава 2", crmLevels, "linear-gradient(120deg,#2563eb,#7c3aed)")}
+      {crmLevels.length ? (
+        <>
+          {renderChapter("Наши продукты", "Глава 1", productLevels, "linear-gradient(120deg,#e11d48,#f97316)")}
+          {renderChapter("CRM и архив", "Глава 2", crmLevels, "linear-gradient(120deg,#2563eb,#7c3aed)")}
+        </>
+      ) : (
+        renderChapter("Наши продукты", "Уровни", productLevels, "linear-gradient(120deg,#e11d48,#f97316)")
+      )}
 
       <section className="mt-8">
         <div className="oq-path">

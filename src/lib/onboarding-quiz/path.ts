@@ -316,7 +316,7 @@ export function buildCrmLevel(module: TrainingTrackModule): OnbLevel {
 
 /**
  * Mandatory quiz path: the products listed in data/onboarding/path.json, in that order,
- * then the CRM modules (by sortOrder) when includeCrm is on. Other products stay in the
+ * then the CRM modules (by sortOrder) when includeCrm is on (currently off: products only). Other products stay in the
  * catalog and in /training but are not part of the quiz, and their questions are not in
  * the final-test pool. Content comes from the live catalogs as is.
  */

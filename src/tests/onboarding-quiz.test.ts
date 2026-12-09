@@ -72,9 +72,16 @@ async function main() {
   }
   const custom = buildOnboardingPath(products, crm, { productIds: ["glossy-magazine", "life-story", "no-such-product"], includeCrm: false });
   assert.deepEqual(custom.levels.map((level) => level.id), ["p.glossy-magazine", "p.life-story"], "config controls products, order and CRM");
-  assert.equal(crmLevels.length, crm.length, "every CRM module is a level");
-  assert.equal(onbPath.levels[0].kind, "product", "products come first");
-  assert.equal(onbPath.levels.at(-1)?.kind, "crm", "CRM comes after products");
+  // CRM is out of the quiz (new CRM is coming): products only.
+  assert.equal(DEFAULT_ONBOARDING_PATH_CONFIG.includeCrm, false, "path.json switches CRM off");
+  assert.ok(crm.length > 0, "CRM catalog still exists for /training");
+  assert.equal(crmLevels.length, 0, "no CRM levels in the quiz");
+  assert.equal(onbPath.levels.length, 5, "5 product levels");
+  assert.ok(onbPath.levels.every((level) => level.kind === "product" && level.chapter === "products"), "all levels are products");
+  const crmQuestionIds = new Set(crm.flatMap((module) => (module.questions ?? []).map((question) => question.id)));
+  assert.ok(![...onbPath.questions.keys()].some((id) => crmQuestionIds.has(id)), "no CRM questions in the final pool");
+  const withCrm = buildOnboardingPath(products, crm, { ...DEFAULT_ONBOARDING_PATH_CONFIG, includeCrm: true });
+  assert.equal(withCrm.levels.filter((level) => level.kind === "crm").length, crm.length, "includeCrm: true brings CRM levels back");
   const seen = new Set<string>();
   for (const level of onbPath.levels) {
     if (level.kind === "product") {
@@ -152,6 +159,14 @@ async function main() {
   assert.equal(legacyView.currentLevelId, l1.id);
   assert.equal(progress.canOpenLevel(onbPath, legacy, l2.id), false);
   assert.equal(legacyView.xp, 10);
+  // Progress on CRM modules (removed from the quiz) is ignored too.
+  for (const module of crm) {
+    legacy.steps[progress.stepKey(`c.${module.id}`, "s1")] = { passedAt: now, attempts: 1, lastScore: 100 };
+  }
+  const legacyCrmView = progress.buildProgressView(onbPath, legacy);
+  assert.equal(legacyCrmView.doneSteps, 1, "CRM steps in old progress do not count");
+  assert.equal(legacyCrmView.totalSteps, legacyView.totalSteps, "total steps = product steps only");
+  assert.equal(legacyCrmView.xp, 10);
 
   // ——— Final test question pick ———
   const picked = progress.pickFinalQuestionIds(onbPath);
@@ -296,6 +311,27 @@ async function main() {
   assert.equal(returned.view.final.status, "returned");
   assert.equal(returned.view.final.reviewComment, "Повтори Первое письмо");
   assert.equal((await authStore.findUserById("user-new"))?.onboardingPassedAt, null);
+
+  // ——— A final opened before CRM was removed (contains CRM questions) is reset, not graded ———
+  const staleUser = { id: "user-stale", name: "Старый финал" };
+  for (const level of onbPath.levels) {
+    for (const step of level.steps) {
+      const answers = step.questionIds.map((id) => ({ questionId: id, selectedAnswerIds: grading.correctAnswerIds(onbPath.questions.get(id)!) }));
+      assert.equal((await service.submitStep(staleUser, level.id, step.id, answers)).passed, true);
+    }
+  }
+  assert.equal((await service.getProgress(staleUser)).view.final.status, "ready", "5 products are enough to open the final");
+  const crmIds = [...withCrm.questions.keys()].filter((id) => !onbPath.questions.has(id));
+  assert.ok(crmIds.length > 0);
+  const staleExamId = "exam-with-crm";
+  await store.updateOnboardingState(staleUser.id, staleUser.name, (current) => {
+    current.final.current = { examId: staleExamId, questionIds: [...progress.pickFinalQuestionIds(onbPath).slice(0, 18), ...crmIds.slice(0, 2)], startedAt: now };
+  });
+  await assert.rejects(service.submitFinal(staleUser, staleExamId, []), /Список вопросов обновился/, "submitting an old exam with CRM questions is rejected");
+  const freshExam = await service.startFinal(staleUser);
+  assert.notEqual(freshExam.examId, staleExamId, "opening the final again draws a new exam");
+  assert.equal(freshExam.questions.length, 20);
+  assert.ok(freshExam.questions.every((question) => onbPath.questions.has(question.id)), "new exam has only product questions");
 
   const exam3 = await service.startFinal(newUser);
   await service.submitFinal(

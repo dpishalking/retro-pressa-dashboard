@@ -156,7 +156,7 @@ export function QuizFinalScreen() {
             </div>
           ) : null}
           <ul className="mt-5 space-y-2 text-[15px] text-slate-700">
-            <li>• {final.questionCount} вопросов по всем продуктам и CRM, по одному на экране</li>
+            <li>• {final.questionCount} вопросов по всем продуктам, по одному на экране</li>
             <li>• Проходной балл — {final.passPercent}%</li>
             <li>• После сдачи результат проверит РОП и откроет доступ к кабинету</li>
           </ul>
