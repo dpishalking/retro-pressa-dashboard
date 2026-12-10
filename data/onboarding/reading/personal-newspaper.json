@@ -253,10 +253,6 @@
           "type": "gallery",
           "images": [
             {
-              "src": "/training/knowledge-base/original-reproduction-flow.png",
-              "caption": "Инфографика: запрос клиента — оригинал или репродукция"
-            },
-            {
               "src": "/training/reproduction/sovetskaya-molodezh-1953.jpg",
               "caption": "Репродукция — «Советская молодёжь», 10 февраля 1953"
             }
