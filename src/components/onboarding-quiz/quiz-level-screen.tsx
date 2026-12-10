@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, RotateCcw, Sparkles, XCircle } from "lucide-react";
 import { ConfettiBurst, type ConfettiHandle } from "./confetti-burst";
-import { OQ_PAGE, QuizProgressBar, StepDots, TextBlocks } from "./ui";
+import { StepReading } from "./step-reading";
+import { OQ_PAGE, QuizProgressBar, StepDots } from "./ui";
 import { api, type LevelResponse, type LevelStep, type OnbProgressView } from "./types";
 
 type StepResult = {
@@ -239,8 +240,8 @@ export function QuizLevelScreen({ levelId }: { levelId: string }) {
 
           {phase === "read" ? (
             <>
-              <MediaStrip step={step} />
-              <TextBlocks blocks={step.blocks} />
+              <MediaStrip step={step.reading?.length ? { ...step, media: step.media.filter((item) => item.kind === "video") } : step} />
+              <StepReading step={step} />
               <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5">
                 <button
                   type="button"

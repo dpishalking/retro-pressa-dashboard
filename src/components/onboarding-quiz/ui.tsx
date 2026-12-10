@@ -49,26 +49,4 @@ export function StepDots({
   );
 }
 
-export function TextBlocks({ blocks }: { blocks: { heading?: string; text: string }[] }) {
-  return (
-    <div className="space-y-5">
-      {blocks.map((block, index) => (
-        <section key={index}>
-          {block.heading ? <h3 className="mb-2 text-lg font-black text-slate-900">{block.heading}</h3> : null}
-          <div className="oq-prose text-[16px] leading-7 text-slate-700">
-            {block.text
-              .split(/\n\s*\n/)
-              .filter(Boolean)
-              .map((paragraph, pIndex) => (
-                <p key={pIndex} className="whitespace-pre-line">
-                  {paragraph}
-                </p>
-              ))}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
 export const OQ_PAGE = "mx-auto w-[min(880px,calc(100%-24px))] py-6 sm:py-10";

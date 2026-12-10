@@ -1,4 +1,5 @@
 export type { OnbProgressView, OnbPublicQuestion, OnbLevelSummary } from "@/lib/onboarding-quiz/types";
+import type { ReadingBlock } from "@/lib/onboarding-quiz/reading-types";
 import type { OnbBlock, OnbMedia, OnbProgressView, OnbPublicQuestion } from "@/lib/onboarding-quiz/types";
 
 export type StateResponse = {
@@ -13,6 +14,8 @@ export type LevelStep = {
   title: string;
   emoji: string;
   blocks: OnbBlock[];
+  /** Structured, emoji-headed layout of `blocks` (only when it matches the current text). */
+  reading?: ReadingBlock[];
   media: OnbMedia[];
   passed: boolean;
   open: boolean;

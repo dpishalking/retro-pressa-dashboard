@@ -251,6 +251,12 @@
   margin-top: 0.85em;
 }
 
+/* Reading layout: blocks rise in one after another */
+.oq-read__block {
+  animation: oq-slide 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
 @keyframes oq-shimmer {
   to {
     transform: translateX(100%);
@@ -347,6 +353,7 @@
   .oq-node[data-state="current"],
   .oq-flag,
   .oq-slide-in,
+  .oq-read__block,
   .oq-answer,
   .oq-toast,
   .oq-xp--float,

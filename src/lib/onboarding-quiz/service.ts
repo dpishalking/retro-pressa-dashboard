@@ -6,6 +6,7 @@ import { listTrackModules } from "@/lib/training/track-modules";
 import { ONB_FINAL_PASS_PERCENT } from "@/lib/onboarding-quiz/constants";
 import { correctAnswerIds, gradeSet, stepPassed, toPublicQuestion } from "@/lib/onboarding-quiz/grading";
 import { buildOnboardingPath } from "@/lib/onboarding-quiz/path";
+import { readingLayoutFor } from "@/lib/onboarding-quiz/reading";
 import {
   buildProgressView,
   canOpenLevel,
@@ -63,6 +64,8 @@ export async function getLevelView(user: Pick<SessionUser, "id" | "name">, level
           title: step.title,
           emoji: step.emoji,
           blocks: step.blocks,
+          // Pretty reading layout when the product has one for exactly this text; otherwise the client renders `blocks`.
+          reading: level.kind === "product" ? readingLayoutFor(level.sourceId, step.id, step.blocks) : undefined,
           media: step.media,
           passed,
           open: canSubmitStep(path, state, level.id, step.id),
