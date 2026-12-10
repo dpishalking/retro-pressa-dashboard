@@ -18,6 +18,10 @@ import { normalizeVideoEmbedUrl } from "@/lib/training/video-embed";
 import { productBodyFont, productDisplayFont } from "@/lib/fonts/product-page-fonts";
 import { isFinalExamProduct, isOpenEndedQuiz } from "@/lib/training/final-exam";
 import type { ProductMaterial, ProductTrainingModule } from "@/types/training";
+import { ReadingLayout, SmartReading } from "@/components/onboarding-quiz/step-reading";
+import { ZoomImage } from "@/components/reading/zoom-image";
+import type { ProductReadingGroup } from "@/lib/reading/product-reading";
+import type { ReadingBlock } from "@/lib/onboarding-quiz/reading-types";
 
 const sectionHeadingClass = "product-heading text-xl font-extrabold text-slate-950 sm:text-2xl";
 const sectionLeadClass = "product-lead mt-2 text-slate-600";
@@ -42,28 +46,69 @@ function RichText({ content }: { content: string }) {
   );
 }
 
-function ContentSection({ title, content, emoji }: ProductContentSection) {
+/** One knowledge-base card: big emoji tile + title, then the content in the reading style. */
+function SectionCard({
+  id,
+  emoji,
+  title,
+  lead,
+  children
+}: {
+  id?: string;
+  emoji: string;
+  title: string;
+  lead?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="card overflow-hidden">
-      <div className="grid gap-0 md:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="flex items-center justify-center border-b border-[var(--line)] bg-slate-50 px-6 py-6 md:border-b-0 md:border-r md:px-8 md:py-8">
-          <span className="text-5xl leading-none" aria-hidden="true">{emoji}</span>
-        </div>
-        <div className="p-6 sm:p-8">
+    <section id={id} className="card scroll-mt-24 p-5 sm:p-8">
+      <div className="mb-5 flex items-center gap-3 sm:gap-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-[26px] leading-none sm:h-14 sm:w-14 sm:text-[30px]" aria-hidden>
+          {emoji}
+        </span>
+        <div className="min-w-0">
           <h2 className={sectionHeadingClass}>{title}</h2>
-          <div className={`mt-4 ${bodyTextClass}`}>
-            <RichText content={content} />
-          </div>
+          {lead ? <p className="mt-0.5 text-[15px] leading-snug text-slate-500">{lead}</p> : null}
         </div>
       </div>
+      {children}
     </section>
   );
 }
 
+function imageBlock(images: ProductMaterial[]): ReadingBlock | null {
+  const list = images.filter((image) => image.url).map((image) => ({ src: image.url as string, caption: image.title }));
+  return list.length ? { type: "gallery", images: list } : null;
+}
+
+function ContentSection({ section, images }: { section: ProductContentSection; images: ProductMaterial[] }) {
+  const gallery = imageBlock(images);
+  return (
+    <SectionCard id={`s-${section.sectionKey}`} emoji={section.emoji} title={section.title}>
+      <SmartReading content={section.content} />
+      {gallery ? (
+        <div className="mt-6">
+          <ReadingLayout blocks={[gallery]} />
+        </div>
+      ) : null}
+    </SectionCard>
+  );
+}
+
+function GroupSection({ group, first }: { group: ProductReadingGroup; first: boolean }) {
+  // The quiz opens its first step with the product photo; here the hero already shows the cover.
+  const blocks = first && group.blocks[0]?.type === "gallery" ? group.blocks.slice(1) : group.blocks;
+  return (
+    <SectionCard id={`s-${group.id}`} emoji={group.emoji} title={group.title}>
+      <ReadingLayout blocks={blocks} />
+    </SectionCard>
+  );
+}
+
 const GALLERY_FOLDERS = [
-  { id: "gallery", title: "Как выглядит подарок", lead: "Примеры готовых изданий — чтобы менеджер видел, что получает клиент." },
-  { id: "reproduction", title: "Репродукция", lead: "Дигитальная версия из прошлого на специальной бумаге. Не оригинал со склада." },
-  { id: "packaging", title: "Упаковка", lead: "Папка, конверт и упаковка, которые можно подобрать к изданию из даты." }
+  { id: "gallery", emoji: "📸", title: "Как выглядит подарок", lead: "Примеры готовых изданий — чтобы менеджер видел, что получает клиент." },
+  { id: "reproduction", emoji: "🖨️", title: "Репродукция", lead: "Дигитальная версия из прошлого на специальной бумаге. Не оригинал со склада." },
+  { id: "packaging", emoji: "🎀", title: "Упаковка", lead: "Папка, конверт и упаковка, которые можно подобрать к изданию из даты." }
 ] as const;
 
 function GiftGallerySection({
@@ -88,7 +133,7 @@ function GiftGallerySection({
   if (!active) return null;
 
   return (
-    <section className="card p-6 sm:p-8">
+    <SectionCard id="s-gallery" emoji={active.emoji} title={active.title} lead={active.lead}>
       {folders.length > 1 ? (
         <div className="mb-5 flex flex-wrap gap-2">
           {folders.map((folder) => (
@@ -96,37 +141,39 @@ function GiftGallerySection({
               key={folder.id}
               type="button"
               onClick={() => setActiveId(folder.id)}
-              className={`rounded-xl px-4 py-2 text-sm font-bold ${
-                folder.id === active.id ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition ${
+                folder.id === active.id ? "bg-rose-600 text-white shadow-sm" : "bg-rose-50 text-rose-900 hover:bg-rose-100"
               }`}
             >
+              <span aria-hidden>{folder.emoji}</span>
               {folder.title}
+              <span className={`rounded-full px-1.5 text-xs ${folder.id === active.id ? "bg-white/25" : "bg-white"}`}>{folder.photos.length}</span>
             </button>
           ))}
         </div>
       ) : null}
-      <h2 className={sectionHeadingClass}>{active.title}</h2>
-      <p className={sectionLeadClass}>{active.lead}</p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {active.photos.map((material) => {
           const isWide = material.content === "wide";
-          const isLandscape = material.content === "landscape";
           return (
             <figure
               key={material.id}
-              className={`overflow-hidden rounded-xl border border-[var(--line)] bg-white ${isWide ? "sm:col-span-2 lg:col-span-3 xl:col-span-4" : ""}`}
+              className={`flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 ${isWide ? "col-span-2 lg:col-span-3 xl:col-span-4" : ""}`}
             >
-              <div className={`relative w-full bg-white ${isWide ? "aspect-[3/2]" : isLandscape ? "aspect-[4/3]" : "aspect-[3/4]"}`}>
-                <Image src={material.url!} alt={material.title} fill className="object-contain p-2" unoptimized />
+              <div className="flex flex-1 items-center justify-center p-2 sm:p-3">
+                <ZoomImage
+                  src={material.url!}
+                  alt={material.title}
+                  caption={material.title}
+                  className={`mx-auto w-auto max-w-full rounded-lg object-contain shadow-sm ${isWide ? "max-h-[420px]" : "max-h-[220px] sm:max-h-[300px]"}`}
+                />
               </div>
-              <figcaption className={`border-t border-[var(--line)] px-4 py-3 ${captionClass}`}>
-                {material.title}
-              </figcaption>
+              <figcaption className="px-3 pb-3 text-center text-[12.5px] font-medium leading-snug text-slate-500">{material.title}</figcaption>
             </figure>
           );
         })}
       </div>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -197,14 +244,13 @@ function VideoSection({ materials }: { materials: ProductMaterial[] }) {
   if (!materials.length) return null;
 
   return (
-    <section className="card p-6 sm:p-8">
-      <h2 className={sectionHeadingClass}>Видеообучение</h2>
-      <div className="mt-4 space-y-4">
+    <SectionCard id="s-video" emoji="🎬" title="Видеообучение">
+      <div className="space-y-4">
         {materials.map((material) => (
           <VideoBlock key={material.id} material={material} />
         ))}
       </div>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -212,14 +258,13 @@ function ReviewsSection({ materials }: { materials: ProductMaterial[] }) {
   if (!materials.length) return null;
 
   return (
-    <section className="card p-6 sm:p-8">
-      <h2 className={sectionHeadingClass}>Отзывы</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <SectionCard id="s-reviews" emoji="⭐" title="Отзывы клиентов" lead="Короткие видео — можно отправить клиенту как доказательство.">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         {materials.map((material) => (
           <VideoBlock key={material.id} material={material} hideTitle />
         ))}
       </div>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -230,7 +275,7 @@ function PresentationSection({ product }: { product: ProductTrainingModule }) {
   return (
     <section className="card overflow-hidden">
       <div className="border-b border-[var(--line)] px-6 py-5 sm:px-8">
-        <h2 className={sectionHeadingClass}>Презентация продукта</h2>
+        <h2 className={`${sectionHeadingClass} flex items-center gap-3`}><span aria-hidden>📊</span>Презентация продукта</h2>
         <p className={sectionLeadClass}>Слайды из Google Presentations для этого продукта.</p>
       </div>
       <div className="aspect-[16/10] bg-slate-100">
@@ -261,11 +306,9 @@ function PresentationSection({ product }: { product: ProductTrainingModule }) {
 function ExtraMaterialItem({ material }: { material: ProductMaterial }) {
   if (material.type === "image" && material.url) {
     return (
-      <figure className="overflow-hidden rounded-xl border border-[var(--line)]">
-        <div className="relative h-64 w-full bg-slate-100">
-          <Image src={material.url} alt={material.title} fill className="object-cover" unoptimized />
-        </div>
-        <figcaption className={`px-4 py-3 ${captionClass}`}>{material.title}</figcaption>
+      <figure className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 p-2">
+        <ZoomImage src={material.url} alt={material.title} caption={material.title} className="mx-auto max-h-72 w-auto max-w-full rounded-lg object-contain" />
+        <figcaption className={`px-2 pt-2 text-center text-[13px] font-medium text-slate-500`}>{material.title}</figcaption>
       </figure>
     );
   }
@@ -306,9 +349,12 @@ function ExtraMaterialItem({ material }: { material: ProductMaterial }) {
 
   if (material.type === "text" && material.content) {
     return (
-      <div className="rounded-xl border border-[var(--line)] bg-slate-50 p-5">
-        <p className={`${captionClass} text-slate-900`}>{material.title}</p>
-        <pre className={`mt-3 whitespace-pre-wrap ${bodyTextClass}`}>{material.content}</pre>
+      <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5">
+        <p className="mb-4 flex items-center gap-2 text-[17px] font-black text-slate-950">
+          <span aria-hidden>📌</span>
+          {material.title}
+        </p>
+        <SmartReading content={material.content} />
       </div>
     );
   }
@@ -323,10 +369,9 @@ function ExtraMaterialsSection({ materials }: { materials: ProductMaterial[] }) 
   const others = materials.filter((material) => material.type !== "image");
 
   return (
-    <section className="card p-6 sm:p-8">
-      <h2 className={sectionHeadingClass}>Дополнительные материалы</h2>
+    <SectionCard id="s-extras" emoji="📎" title="Дополнительные материалы">
       {images.length ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {images.map((material) => (
             <ExtraMaterialItem key={material.id} material={material} />
           ))}
@@ -339,7 +384,7 @@ function ExtraMaterialsSection({ materials }: { materials: ProductMaterial[] }) 
           ))}
         </div>
       ) : null}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -350,13 +395,15 @@ function ProductDetailContent({ productId }: { productId: string }) {
     [productId]
   );
   const [product, setProduct] = useState<ProductTrainingModule | null>(fallbackProduct);
+  const [reading, setReading] = useState<ProductReadingGroup[] | undefined>(undefined);
 
   useEffect(() => {
     fetch(`/api/training/products/${productId}`, { cache: "no-store" })
       .then((response) => response.json())
-      .then((data: { product: ProductTrainingModule }) => {
+      .then((data: { product: ProductTrainingModule; reading?: ProductReadingGroup[] }) => {
         if (data?.product) {
           setProduct(data.product);
+          setReading(data.reading?.length ? data.reading : undefined);
         }
       })
       .catch(() => {
@@ -383,36 +430,77 @@ function ProductDetailContent({ productId }: { productId: string }) {
   const { videos, reviews, gallery, reproduction, packaging, extras } = splitProductMaterials(product.materials);
   const hasQuiz = product.questions.length > 0;
 
+  // Section photos from the catalog (not the cover again), shown inside their section.
+  const cover = product.coverImage?.trim();
+  const sectionImages = (key: string) =>
+    product.materials
+      .filter((material) => material.type === "image" && material.url && material.sectionKey === key && material.url !== cover)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  const nav: Array<{ id: string; emoji: string; title: string }> = [
+    ...(videos.length ? [{ id: "s-video", emoji: "🎬", title: "Видео" }] : []),
+    ...(reading
+      ? reading.map((group) => ({ id: `s-${group.id}`, emoji: group.emoji, title: group.title }))
+      : sections.map((section) => ({ id: `s-${section.sectionKey}`, emoji: section.emoji, title: section.title }))),
+    ...(gallery.length || reproduction.length || packaging.length ? [{ id: "s-gallery", emoji: "📸", title: "Фото" }] : []),
+    ...(reviews.length ? [{ id: "s-reviews", emoji: "⭐", title: "Отзывы" }] : []),
+    ...(extras.length ? [{ id: "s-extras", emoji: "📎", title: "Материалы" }] : []),
+    { id: "s-quiz", emoji: "📝", title: "Тест" }
+  ];
+
   return (
     <div className={`product-page space-y-5 ${productBodyFont.className} ${productDisplayFont.variable}`}>
       <section className="card overflow-hidden">
-        <ProductCover
-          src={product.coverImage}
-          alt={product.title}
-          className="aspect-[4/3] w-full"
-          sizes="100vw"
-          priority
-        />
-        <div className="p-6 sm:p-8">
-          <h1 className="product-heading text-3xl font-extrabold text-slate-950 sm:text-4xl">{product.title}</h1>
-          <p className={`product-lead mt-4 text-slate-600`}>{product.shortDescription}</p>
+        <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <ProductCover
+            src={product.coverImage}
+            alt={product.title}
+            className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[320px]"
+            sizes="(max-width: 768px) 100vw, 45vw"
+            priority
+          />
+          <div className="flex flex-col justify-center p-6 sm:p-8">
+            <p className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-black uppercase tracking-wide text-rose-700">
+              <span aria-hidden>📚</span> База знаний · продукт
+            </p>
+            <h1 className="product-heading text-3xl font-extrabold leading-tight text-slate-950 sm:text-4xl">{product.title}</h1>
+            {product.shortDescription ? (
+              <p className="product-lead mt-4 text-[17px] leading-relaxed text-slate-600">{product.shortDescription}</p>
+            ) : null}
+          </div>
         </div>
       </section>
 
+      <nav aria-label="Разделы продукта" className="sticky top-2 z-20 -mx-1 overflow-x-auto px-1 py-1">
+        <div className="flex w-max gap-2 rounded-2xl border border-[var(--line)] bg-white/90 p-2 shadow-sm backdrop-blur">
+          {nav.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-stone-50 px-3 py-1.5 text-[13.5px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+            >
+              <span aria-hidden>{item.emoji}</span>
+              {item.title}
+            </a>
+          ))}
+        </div>
+      </nav>
+
       <VideoSection materials={videos} />
 
-      <ReviewsSection materials={reviews} />
+      {reading
+        ? reading.map((group, index) => <GroupSection key={group.id} group={group} first={index === 0} />)
+        : sections.map((section) => (
+            <ContentSection key={section.sectionKey} section={section} images={sectionImages(section.sectionKey)} />
+          ))}
 
       <GiftGallerySection gallery={gallery} reproduction={reproduction} packaging={packaging} />
 
-      {sections.map((section) => (
-        <ContentSection key={section.sectionKey} {...section} />
-      ))}
+      <ReviewsSection materials={reviews} />
 
       <PresentationSection product={product} />
       <ExtraMaterialsSection materials={extras} />
 
-      <section className="card p-6 sm:p-8">
+      <SectionCard id="s-quiz" emoji="📝" title="Проверьте себя">
         {hasQuiz ? (
           <Link
             href={`/training/products/${product.id}/quiz`}
@@ -427,7 +515,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
         <p className="mt-3 text-sm text-slate-500">
           {isOpenEndedQuiz(product) ? "Ответьте своими словами, без вариантов." : `Проходной балл: ${product.passingScore}%`}
         </p>
-      </section>
+      </SectionCard>
     </div>
   );
 }

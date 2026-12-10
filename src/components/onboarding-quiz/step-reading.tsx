@@ -1,4 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { ZoomImage } from "@/components/reading/zoom-image";
+import { smartBlocks } from "@/lib/reading/smart-blocks";
 import { Quote } from "lucide-react";
 import type { ReadingBlock } from "@/lib/onboarding-quiz/reading-types";
 import type { LevelStep } from "./types";
@@ -46,6 +50,7 @@ function Tile({ emoji, tone = "rose" }: { emoji: string; tone?: "rose" | "amber"
 }
 
 function Heading({ block, tone, label }: { block: { emoji?: string; title?: string }; tone?: Parameters<typeof Tile>[0]["tone"]; label?: boolean }) {
+  if (!block.title) return null;
   return (
     <div className="mb-3 flex items-center gap-3">
       <Tile emoji={block.emoji ?? "•"} tone={tone} />
@@ -116,15 +121,14 @@ function Gallery({ block }: { block: ReadingBlock }) {
       <div className={`grid gap-2.5 sm:gap-3 ${cols}`}>
         {images.map((image, index) => (
           <figure key={index} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-stone-50">
-            <a href={image.src} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center p-2 sm:p-3" title="Открыть крупнее">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+            <div className="flex flex-1 items-center justify-center p-2 sm:p-3">
+              <ZoomImage
                 src={image.src}
                 alt={image.caption}
-                loading="lazy"
-                className={`w-auto max-w-full rounded-lg object-contain shadow-sm ${images.length === 1 ? "max-h-[380px] sm:max-h-[440px]" : "max-h-[200px] sm:max-h-[300px]"}`}
+                caption={image.caption}
+                className={`mx-auto w-auto max-w-full rounded-lg object-contain shadow-sm ${images.length === 1 ? "max-h-[380px] sm:max-h-[440px]" : "max-h-[200px] sm:max-h-[300px]"}`}
               />
-            </a>
+            </div>
             <figcaption className="px-3 pb-3 text-center text-[12.5px] font-medium leading-snug text-slate-500">{image.caption}</figcaption>
           </figure>
         ))}
@@ -410,4 +414,11 @@ export function PlainReading({ blocks, emoji }: { blocks: { heading?: string; te
 
 export function StepReading({ step }: { step: Pick<LevelStep, "blocks" | "reading" | "emoji"> }) {
   return step.reading?.length ? <ReadingLayout blocks={step.reading} /> : <PlainReading blocks={step.blocks} emoji={step.emoji} />;
+}
+
+/** Any free text (catalog field, FAQ answer, material) in the reading style. */
+export function SmartReading({ content }: { content: string }) {
+  const blocks = smartBlocks(content);
+  if (!blocks.length) return null;
+  return <ReadingLayout blocks={blocks} />;
 }
