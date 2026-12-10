@@ -6,6 +6,7 @@ import Link from "next/link";
 import { generateId } from "@/lib/training/id";
 import { normalizeVideoEmbedUrl } from "@/lib/training/video-embed";
 import { useTrainingUser } from "@/components/training/training-context";
+import { SmartReading } from "@/components/onboarding-quiz/step-reading";
 import type {
   KnowledgeBaseCatalog,
   KnowledgeBaseEntry,
@@ -1295,9 +1296,16 @@ function EntryCard({ entry }: { entry: KnowledgeBaseEntry }) {
           {entry.category}
         </span>
       ) : null}
-      <h3 className="mt-3 text-2xl font-black text-slate-950">{entry.question}</h3>
+      <h3 className="mt-3 flex items-start gap-3 text-xl font-black leading-snug text-slate-950 sm:text-2xl">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-xl" aria-hidden>
+          ❓
+        </span>
+        <span className="pt-1">{entry.question}</span>
+      </h3>
       {entry.answer ? (
-        <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed text-slate-700">{entry.answer}</p>
+        <div className="mt-4">
+          <SmartReading content={entry.answer} />
+        </div>
       ) : null}
       <EntryMedia entry={entry} />
     </section>
@@ -1397,35 +1405,55 @@ function EntryEditor({
   );
 }
 
+const KB_SECTIONS: Array<{ id: string; emoji: string; title: string; render: () => React.ReactNode }> = [
+  { id: "kb-playbook", emoji: "🏆", title: "Как продавали успешные", render: () => <PlaybooksSection /> },
+  { id: "kb-abcde", emoji: "🔤", title: "ABCDE — памятка", render: () => <AbcdeMemoSection /> },
+  { id: "kb-live", emoji: "🔗", title: "Боевые ссылки", render: () => <LiveLinksSection /> },
+  { id: "kb-sites", emoji: "🌐", title: "Наши сайты", render: () => <SiteLinksSection /> },
+  { id: "kb-cities", emoji: "🗺️", title: "Распределение по городам", render: () => <CityRoutingSection /> },
+  { id: "kb-chats", emoji: "💬", title: "Кто за что отвечает в чатах", render: () => <ChatWorkAlgorithmSection /> },
+  { id: "kb-archive", emoji: "🗞️", title: "Оригиналы и репродукции", render: () => <WhatsappArchiveSection /> },
+  { id: "kb-invoice", emoji: "🧾", title: "Счета", render: () => <InvoiceInstructionSection /> },
+  { id: "kb-timing", emoji: "⏱️", title: "Сроки", render: () => <ProductionTimingSection /> },
+  { id: "kb-delivery", emoji: "🚚", title: "Доставка", render: () => <DeliverySection /> },
+  { id: "kb-payment", emoji: "💳", title: "Оплата", render: () => <PaymentMethodsSection /> }
+];
+
 export function KnowledgeBase() {
   return (
     <div className="space-y-4">
-      <section className="card p-6">
-        <h2 className="text-2xl font-black text-slate-950">База знаний</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Рабочие сервисы, инструкции, сроки, доставка и оплата. Ответы на частые вопросы — во вкладке
-          «Ответы на вопросы».
-        </p>
+      <section className="card overflow-hidden p-0">
+        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50 p-5 sm:p-7">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-black uppercase tracking-wide text-rose-700 shadow-sm">
+            <span aria-hidden>📚</span> База знаний
+          </p>
+          <h2 className="mt-3 text-2xl font-black text-slate-950 sm:text-3xl">Всё для работы — в одном месте</h2>
+          <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
+            Рабочие сервисы, инструкции, сроки, доставка и оплата. Ответы на частые вопросы — во вкладке
+            «Ответы на вопросы».
+          </p>
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {KB_SECTIONS.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="flex items-center gap-2.5 rounded-2xl border border-white bg-white/80 px-3 py-2.5 text-[13.5px] font-bold leading-tight text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-200 hover:text-rose-700"
+              >
+                <span className="text-xl leading-none" aria-hidden>
+                  {item.emoji}
+                </span>
+                {item.title}
+              </a>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <PlaybooksSection />
-      <AbcdeMemoSection />
-      <LiveLinksSection />
-      <SiteLinksSection />
-
-      <CityRoutingSection />
-
-      <ChatWorkAlgorithmSection />
-
-      <WhatsappArchiveSection />
-
-      <InvoiceInstructionSection />
-
-      <ProductionTimingSection />
-
-      <DeliverySection />
-
-      <PaymentMethodsSection />
+      {KB_SECTIONS.map((item) => (
+        <div key={item.id} id={item.id} className="scroll-mt-6">
+          {item.render()}
+        </div>
+      ))}
     </div>
   );
 }

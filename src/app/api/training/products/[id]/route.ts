@@ -5,6 +5,7 @@ import { normalizeProductMaterials } from "@/lib/training/video-embed";
 import type { ProductTrainingModule } from "@/types/training";
 import { readSessionCookie } from "@/lib/auth/session";
 import { redactForSession } from "@/lib/training/redact";
+import { productReadingGroups } from "@/lib/reading/product-reading";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -27,7 +28,9 @@ export async function GET(request: Request, context: RouteContext) {
   const product = await getProduct(id, { raw });
   if (!product) return noStoreJson({ error: "Not found" }, { status: 404 });
   const session = readSessionCookie(request.headers.get("cookie"));
-  return noStoreJson({ product: redactForSession(product, session) });
+  const visible = redactForSession(product, session);
+  // Hand-made reading layouts (same as the quiz) for products that have them and whose text is unchanged; editors use ?raw=1.
+  return noStoreJson({ product: visible, reading: raw ? undefined : productReadingGroups(visible) });
 }
 
 export async function PUT(request: Request, context: RouteContext) {
