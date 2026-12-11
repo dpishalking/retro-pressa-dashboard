@@ -1097,6 +1097,23 @@ function DeliverySection() {
   );
 }
 
+const CITADELE_COUNTRIES_RULE =
+  "Клиенты из Казахстана, Армении, Азербайджана и Узбекистана ни в коем случае не должны оплачивать счета по реквизитам Citadele. Комиссии за такие платежи огромные, и мы уходим в минус. Всегда предлагайте альтернативные способы оплаты (Revolut и т. д.). Если есть вопросы по поводу оплат из этих стран — пишите в группу, поможем.";
+
+function CitadeleCountriesWarning({ className = "" }: { className?: string }) {
+  return (
+    <div
+      role="alert"
+      className={`rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 sm:p-5 ${className}`}
+    >
+      <p className="flex items-center gap-2 text-[15px] font-black text-rose-700 sm:text-base">
+        <span aria-hidden>⚠️</span> Важно: оплаты из Казахстана, Армении, Азербайджана и Узбекистана
+      </p>
+      <p className="mt-2 text-sm font-semibold leading-relaxed text-rose-950 sm:text-[15px]">{CITADELE_COUNTRIES_RULE}</p>
+    </div>
+  );
+}
+
 function PaymentMethodsSection() {
   const [open, setOpen] = useState(false);
 
@@ -1122,6 +1139,10 @@ function PaymentMethodsSection() {
         />
       </button>
 
+      <div className="px-6 pb-5">
+        <CitadeleCountriesWarning />
+      </div>
+
       {open ? (
         <div className="space-y-4 border-t border-[var(--line)] px-6 py-5">
           <div className="rounded-xl border border-[var(--line)] bg-slate-50 p-4">
@@ -1144,6 +1165,7 @@ function PaymentMethodsSection() {
               Платить могут клиенты из Европы и Молдовы. Другие страны СНГ не должны платить на этот счёт —
               входящий платёж стоит для нас 100 евро.
             </p>
+            <CitadeleCountriesWarning className="mt-3" />
           </div>
 
           <div className="rounded-xl border border-[var(--line)] bg-slate-50 p-4">
